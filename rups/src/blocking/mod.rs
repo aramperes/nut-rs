@@ -57,6 +57,8 @@ impl TcpConnection {
     fn new(config: Config, socket_addr: &SocketAddr) -> crate::Result<Self> {
         // Create the TCP connection
         let tcp_stream = TcpStream::connect_timeout(socket_addr, config.timeout)?;
+        tcp_stream.set_read_timeout(Some(config.timeout))?;
+        tcp_stream.set_write_timeout(Some(config.timeout))?;
         let mut connection = Self {
             config,
             stream: ConnectionStream::Plain(tcp_stream),
@@ -179,5 +181,64 @@ impl TcpConnection {
         }
 
         Ok(lines)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ConfigBuilder;
+    use std::net::TcpListener;
+    use std::sync::mpsc::channel;
+    use std::thread;
+    use std::time::Duration;
+
+    /// Runs a server which sends the given responses, one per received command, and then
+    /// goes silent while keeping the connection open. Returns what the client got.
+    fn with_silent_server<T: Send + 'static>(
+        responses: &'static [&'static str],
+        client: impl FnOnce(Config) -> T + Send + 'static,
+    ) -> T {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let config = ConfigBuilder::new()
+            .with_host(listener.local_addr().unwrap().into())
+            .with_timeout(Duration::from_millis(200))
+            .build();
+
+        let (done, wait_done) = channel::<()>();
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(&stream);
+            for response in responses {
+                reader.read_line(&mut String::new()).unwrap();
+                (&stream).write_all(response.as_bytes()).unwrap();
+            }
+            let _ = wait_done.recv();
+        });
+
+        let (sender, receiver) = channel();
+        thread::spawn(move || sender.send(client(config)));
+        let result = receiver
+            .recv_timeout(Duration::from_secs(5))
+            .expect("client should not block forever");
+
+        drop(done);
+        server.join().unwrap();
+        result
+    }
+
+    #[test]
+    fn connect_times_out_without_response() {
+        let result = with_silent_server(&[], |config| Connection::new(&config).map(|_| ()));
+        assert!(matches!(result, Err(ClientError::Io(_))), "{:?}", result);
+    }
+
+    #[test]
+    fn command_times_out_without_response() {
+        let result = with_silent_server(&["1.3\n"], |config| {
+            let mut connection = Connection::new(&config).unwrap();
+            connection.get_var("ups", "ups.status").map(|_| ())
+        });
+        assert!(matches!(result, Err(ClientError::Io(_))), "{:?}", result);
     }
 }

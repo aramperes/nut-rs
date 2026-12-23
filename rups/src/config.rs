@@ -152,6 +152,9 @@ impl ConfigBuilder {
 
     /// Sets the network connection timeout. This may be ignored by non-network
     /// connections, such as Unix domain sockets.
+    ///
+    /// Blocking connections also apply it to each read and write. A connection should
+    /// not be reused after a timeout, since a late response may still arrive.
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self
