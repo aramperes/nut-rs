@@ -107,32 +107,7 @@ impl fmt::Display for NutError {
 impl<T: AsRef<ClientSentences>> From<T> for NutError {
     fn from(sentence: T) -> Self {
         if let ClientSentences::RespondErr { message, .. } = sentence.as_ref() {
-            match message.as_str() {
-                "ACCESS-DENIED" => Self::AccessDenied,
-                "UNKNOWN-UPS" => Self::UnknownUps,
-                "VAR-NOT-SUPPORTED" => Self::VarNotSupported,
-                "CMD-NOT-SUPPORTED" => Self::CmdNotSupported,
-                "INVALID-ARGUMENT" => Self::InvalidArgument,
-                "INSTCMD-FAILED" => Self::InstCmdFailed,
-                "SET-FAILED" => Self::SetFailed,
-                "READONLY" => Self::ReadOnly,
-                "TOO-LONG" => Self::TooLong,
-                "FEATURE-NOT-SUPPORTED" => Self::FeatureNotSupported,
-                "FEATURE-NOT-CONFIGURED" => Self::FeatureNotConfigured,
-                "ALREADY-SSL-MODE" => Self::AlreadySslMode,
-                "DRIVER-NOT-CONNECTED" => Self::DriverNotConnected,
-                "DATA-STALE" => Self::DataStale,
-                "ALREADY-LOGGED-IN" => Self::AlreadyLoggedIn,
-                "INVALID-PASSWORD" => Self::InvalidPassword,
-                "ALREADY-SET-PASSWORD" => Self::AlreadySetPassword,
-                "INVALID-USERNAME" => Self::InvalidUsername,
-                "ALREADY-SET-USERNAME" => Self::AlreadySetUsername,
-                "USERNAME-REQUIRED" => Self::UsernameRequired,
-                "PASSWORD-REQUIRED" => Self::PasswordRequired,
-                "UNKNOWN-COMMAND" => Self::UnknownCommand,
-                "INVALID-VALUE" => Self::InvalidValue,
-                _ => Self::Generic(message.to_string()),
-            }
+            Self::from_code(message).unwrap_or_else(|| Self::Generic(message.to_string()))
         } else {
             // This is not supposed to happen...
             panic!("Cannot convert {:?} into NutError", sentence.as_ref());
@@ -144,6 +119,37 @@ impl NutError {
     /// Constructs a generic rups error.
     pub fn generic<T: ToString>(message: T) -> Self {
         Self::Generic(message.to_string())
+    }
+
+    /// Parses an error code sent by the server, such as `VAR-NOT-SUPPORTED`.
+    pub(crate) fn from_code(code: &str) -> Option<Self> {
+        let error = match code {
+            "ACCESS-DENIED" => Self::AccessDenied,
+            "UNKNOWN-UPS" => Self::UnknownUps,
+            "VAR-NOT-SUPPORTED" => Self::VarNotSupported,
+            "CMD-NOT-SUPPORTED" => Self::CmdNotSupported,
+            "INVALID-ARGUMENT" => Self::InvalidArgument,
+            "INSTCMD-FAILED" => Self::InstCmdFailed,
+            "SET-FAILED" => Self::SetFailed,
+            "READONLY" => Self::ReadOnly,
+            "TOO-LONG" => Self::TooLong,
+            "FEATURE-NOT-SUPPORTED" => Self::FeatureNotSupported,
+            "FEATURE-NOT-CONFIGURED" => Self::FeatureNotConfigured,
+            "ALREADY-SSL-MODE" => Self::AlreadySslMode,
+            "DRIVER-NOT-CONNECTED" => Self::DriverNotConnected,
+            "DATA-STALE" => Self::DataStale,
+            "ALREADY-LOGGED-IN" => Self::AlreadyLoggedIn,
+            "INVALID-PASSWORD" => Self::InvalidPassword,
+            "ALREADY-SET-PASSWORD" => Self::AlreadySetPassword,
+            "INVALID-USERNAME" => Self::InvalidUsername,
+            "ALREADY-SET-USERNAME" => Self::AlreadySetUsername,
+            "USERNAME-REQUIRED" => Self::UsernameRequired,
+            "PASSWORD-REQUIRED" => Self::PasswordRequired,
+            "UNKNOWN-COMMAND" => Self::UnknownCommand,
+            "INVALID-VALUE" => Self::InvalidValue,
+            _ => return None,
+        };
+        Some(error)
     }
 }
 

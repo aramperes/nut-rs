@@ -139,17 +139,10 @@ impl Response {
                     Err(ClientError::generic("Unspecified server error"))
                 } else {
                     let err_type = args.remove(0);
-                    match err_type.as_str() {
-                        "ACCESS-DENIED" => Err(NutError::AccessDenied.into()),
-                        "UNKNOWN-UPS" => Err(NutError::UnknownUps.into()),
-                        "FEATURE-NOT-CONFIGURED" => Err(NutError::FeatureNotConfigured.into()),
-                        _ => Err(NutError::generic(format!(
-                            "Server error: {} {}",
-                            err_type,
-                            args.join(" ")
-                        ))
-                        .into()),
-                    }
+                    let error = NutError::from_code(&err_type).unwrap_or_else(|| {
+                        NutError::generic(format!("Server error: {} {}", err_type, args.join(" ")))
+                    });
+                    Err(error.into())
                 }
             }
             "BEGIN" => {
@@ -889,6 +882,44 @@ impl crate::tokio::Connection {
                 conn.read_response().await?.expect_ok()?;
                 Ok(())
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_error(args: &[&str]) -> NutError {
+        match Response::from_args(args.iter().map(|arg| arg.to_string()).collect()) {
+            Err(ClientError::Nut(err)) => err,
+            other => panic!("Expected a NUT error, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn known_server_errors_are_typed() {
+        assert!(matches!(
+            parse_error(&["ERR", "ACCESS-DENIED"]),
+            NutError::AccessDenied
+        ));
+        assert!(matches!(
+            parse_error(&["ERR", "VAR-NOT-SUPPORTED"]),
+            NutError::VarNotSupported
+        ));
+        assert!(matches!(
+            parse_error(&["ERR", "DATA-STALE"]),
+            NutError::DataStale
+        ));
+    }
+
+    #[test]
+    fn unknown_server_errors_are_generic() {
+        match parse_error(&["ERR", "SOMETHING-NEW", "with", "details"]) {
+            NutError::Generic(message) => {
+                assert_eq!(message, "Server error: SOMETHING-NEW with details")
+            }
+            other => panic!("Expected a generic error, got {:?}", other),
         }
     }
 }
