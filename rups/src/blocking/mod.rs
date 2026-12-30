@@ -171,7 +171,7 @@ impl TcpConnection {
             let resp = Response::from_args(args)?;
 
             match resp {
-                Response::EndList(_) => {
+                Response::EndList => {
                     break;
                 }
                 _ => lines.push(resp),
