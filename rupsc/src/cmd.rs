@@ -48,7 +48,7 @@ pub fn list_clients(config: Config, ups_name: &str) -> anyhow::Result<()> {
 }
 
 fn connect(config: Config) -> anyhow::Result<Connection> {
-    Connection::new(&config).with_context(|| format!("Failed to connect to upsd: {:?}", &config))
+    Connection::new(&config).with_context(|| format!("Failed to connect to upsd: {:?}", config))
 }
 
 fn logout(conn: Connection) -> anyhow::Result<()> {

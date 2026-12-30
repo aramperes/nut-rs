@@ -73,7 +73,7 @@ pub enum Response {
     /// Marks the beginning of a list response.
     BeginList(String),
     /// Marks the end of a list response.
-    EndList(String),
+    EndList,
     /// A variable (VAR) response.
     ///
     /// Params: (var name, var value)
@@ -179,8 +179,7 @@ impl Response {
                             begin_type
                         )))
                     } else {
-                        let args = shell_words::join(args);
-                        Ok(Response::EndList(args))
+                        Ok(Response::EndList)
                     }
                 }
             }
